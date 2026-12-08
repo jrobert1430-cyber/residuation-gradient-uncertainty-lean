@@ -1,0 +1,51 @@
+{
+  "project": "The Residuation-Gradient Uncertainty Principle in Differentiable Fuzzy Logic (Lean 4 Formalization)",
+  "author": "Josh Roberts",
+  "verified_date": "2026-12-07",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "mathlib_rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "build_command": "lake build",
+  "build_jobs": 18270,
+  "build_exit_code": 0,
+  "axiom_audit_command": "lake env lean scripts/AxCheck.lean",
+  "audited_theorem_count": 60,
+  "nonstandard_axiom_count": 0,
+  "allowed_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "sorry_count": 0,
+  "custom_axiom_count": 0,
+  "lean_loc": {
+    "D01.lean": 9,
+    "D01/TNormDefs.lean": 70,
+    "D01/StepBound.lean": 289,
+    "D01/Reduction.lean": 625,
+    "D01/Theorem1.lean": 646,
+    "D01/NonArch.lean": 140,
+    "D01/RhoBridge.lean": 863,
+    "D01/NAry.lean": 437,
+    "D01/Theorem2.lean": 227,
+    "D01/Theorem3.lean": 329,
+    "scripts/AxCheck.lean": 70,
+    "total": 3705
+  },
+  "formalization_scope": {
+    "formalized": [
+      "Lemma 2.1: Residuum representation and slope-ratio bridge (residuum_genT_eq, rho_le_of_slope_bounds, slope_bounds_of_rho_lt_top)",
+      "Theorem 3.1(1): Non-Archimedean idempotent collapse (rho(I_T) = top, partial derivatives exist on (e,1)x(0,e))",
+      "Theorem 3.1(2): Strict Archimedean collapse (mu_2(Z_T) = 0, rho(I_T) = top)",
+      "Theorem 3.1(3): Exact Nilpotent Pareto Law mu_2(Z_T)*(rho(I_T)+1) >= 1 and unique two-piece PWL extremizer g*_kappa (for AC / bi-Lipschitz generators)",
+      "Theorem 3.1(4): n-ary conjunction dead-zone lower bound max(1 - kappa^n/n!, 1_{n > sqrt(kappa)+1}(1 - exp(-2n(1/(sqrt(kappa)+1) - 1/n)^2))) and exact Lukasiewicz 1 - 1/n!",
+      "Theorem 4.1(1)-(2): C^1 corner vanishing (d_y I(0,0)=0, |d_y I|/|d_x I| -> 0), slice budget, ess inf f/f' = 0, and violated-segment concentration (sufficiency directions for equality)",
+      "Theorem 5.1(1)-(2): Polarity-aware dual Sparsemax envelope bounds, compositional soundness L <= L_tilde^+ <= L + B and L - B <= L_tilde^- <= L, certification, loss-space residuation, and 1:1 partials"
+    ],
+    "explicitly_unformalized": [
+      "Remark 3.2 (singular continuous Cantor generator necessity counterexample)",
+      "Theorem 4.1(2) 'only if' converse halves of equality statements (requiring Lebesgue decomposition of monotone functions)",
+      "Remark 5.2 (domain-size-invariant Sparsemax gradient focus vs. matched-error Sound-LSE)"
+    ]
+  },
+  "pass": true
+}

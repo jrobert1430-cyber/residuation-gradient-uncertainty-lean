@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+title: "The Residuation-Gradient Uncertainty Principle in Differentiable Fuzzy Logic: A Lean 4 Formalization"
+message: "If you use this Lean 4 formalization or paper, please cite it using this metadata."
+type: software
+version: "1.1.0"
+repository-code: "https://github.com/jrobert1430-cyber/residuation-gradient-uncertainty-lean"
+authors:
+  - family-names: Roberts
+    given-names: Josh
+date-released: "2026-12-07"
+license:
+  - Apache-2.0
+  - CC-BY-4.0
+keywords:
+  - differentiable fuzzy logic
+  - triangular norms
+  - residuated lattices
+  - neuro-symbolic AI
+  - Sparsemax
+  - Lean 4
+  - formal verification
+abstract: >-
+  Lean 4.36.0 (Mathlib) formalization (3,705 LOC, 60 audited theorems, 0 sorry,
+  standard axioms only) and accompanying paper establishing the exact sharp Pareto
+  trade-off mu_2(Z_T) >= 1/(rho(I_T)+1) between conjunction dead-zone measure and
+  violated-implication gradient imbalance across continuous t-norms, the unique
+  two-piece piecewise-linear extremal generator g*_kappa, superexponential decay of
+  the n-ary live region, boundary-forced C^1 corner collapse and slice-budget theorems,
+  and polarity-aware dual Sparsemax compositional soundness over the unbounded
+  positive-cone loss semantics.

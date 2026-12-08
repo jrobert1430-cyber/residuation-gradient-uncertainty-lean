@@ -1,0 +1,298 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={The Residuation-Gradient Uncertainty Principle in Differentiable Fuzzy Logic: Sharp Bounds and Lean 4 Formalization},
+  pdfauthor={Josh Roberts}
+}
+\usepackage[expansion=false]{microtype}
+\usepackage{enumitem}
+\emergencystretch=1.5em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\mathbb{P}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TL}{T_{\text{\L}}}
+\newcommand{\lean}[1]{\texttt{\footnotesize #1}}
+
+\title{\textbf{The Residuation--Gradient Uncertainty Principle}\\
+\large\textbf{in Differentiable Fuzzy Logic: Sharp Bounds and Lean 4 Formalization}}
+\author{Josh Roberts}
+\date{December 7, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Differentiable fuzzy logic (DFL) relaxes constraints onto $[0,1]$ via continuous t-norms $T$ and residua $I_T$, confronting a sharp trade-off between conjunction dead zones and imbalanced implication gradients. Assuming the classical Ling / Mostert--Shields t-norm classification as background, we prove and formalize the core results in Lean~4.36.0 against Mathlib ($3{,}705$ LOC, $60$ audited theorems, zero \texttt{sorry}, standard axioms only).
+
+First, across continuous t-norms $T$ (non-Archimedean, or Archimedean with (locally) AC additive generator), the dead-zone measure $\mu_2(Z_T)$ and violated-implication gradient imbalance $\rho(I_T) \in [1,\infty]$ obey $\mu_2(Z_T) \ge (\rho(I_T) + 1)^{-1}$ ($0/0 := +\infty$, $1/\infty := 0$). Non-Archimedean and strict Archimedean t-norms force $\rho(I_T) = +\infty$. For nilpotent Archimedean t-norms with AC generators, $\mu_2(Z_T)(\rho(I_T) + 1) \ge 1$, with equality iff $\kappa := \rho(I_T) < \infty$ and the generator is the unique two-piece linear $g^*_\kappa$ (\L{}ukasiewicz $\TL$ at $\kappa = 1$, $\mu_2 = 1/2$). For $n$-ary conjunctions, the live region decays superexponentially: $1 - \mu_n(Z_T^{(n)}) \le \min(\kappa^n/n!,\; \exp(-2n((\sqrt{\kappa}+1)^{-1} - n^{-1})^2))$ ($n > \sqrt{\kappa}+1$).
+
+Second, any $C^1$ implication on $[0,\varepsilon)^2$ with $I(0,y)=1$ and $\partial_x I(0,0) < 0$ satisfies $|\partial_y I|/|\partial_x I| \to 0$ on $(0,\varepsilon)^2$, while monotone slice budgets force $\operatorname{ess\,inf} f/f' = 0$ on every $(0,\delta)$ and attain full violated-segment concentration only under $I(x,x)=1$. Third, over $([0,\infty), +, \max(0, v-u))$, polarity-aware dual Sparsemax envelopes achieve compositional soundness $\mathcal{L}(\Phi) \le \tilde{\mathcal{L}}_\gamma^+(\Phi) \le \mathcal{L}(\Phi) + B_\gamma(\Phi)$ with per-node band $\le \gamma/2$, zero dead zone, and $1:1$ loss-space partials.
+
+\medskip
+\noindent\textbf{MSC 2020:} 03B52, 68T30, 68V20.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Neuro-symbolic frameworks such as Logic Tensor Networks~\cite{badreddine2022ltn} and t-norm-driven loss functions~\cite{giannini2023tnorms} embed logical specifications into neural training by interpreting conjunction as a continuous t-norm $T\colon [0,1]^2 \to [0,1]$ and implication via its residuum $I_T$ or a smooth S-/QL-implication~\cite{klement2000triangular}. Empirical and analytical studies by van Krieken, Acar, and van Harmelen~\cite{vankrieken2022analyzing} identified recurring optimization pathologies---including conjunction dead zones under \L{}ukasiewicz logic and ``Raven-paradox'' antecedent dominance under smooth implications---motivating logarithmic reparameterizations such as \texttt{logLTN}~\cite{badreddine2023logltn} and machine-checked semantics of differentiable logics~\cite{slusarz2023ldl,affeldt2024taming}.
+
+\paragraph{Motivation.}
+Practitioners designing differentiable logical losses on $[0,1]$ often tune parametric t-norm families (e.g., Schweizer--Sklar, Frank, or Yager) hoping to simultaneously shrink conjunction dead zones and maintain balanced implication gradients. Theorem~\ref{thm:uncertainty} proves this search hits a sharp Pareto wall: on $[0,1]^2$, cutting the dead-zone area to $\mu_2(Z_T) = \delta$ necessarily drives violated-implication gradient imbalance to at least $\rho(I_T) \ge \delta^{-1} - 1$, and even at moderate imbalance $\kappa$, the live region of $n$-ary conjunctions decays superexponentially in $n$ ($1 - \mu_n(Z_T^{(n)}) \le \kappa^n / n!$). Together with Theorem~\ref{thm:corner} (boundary-forced $C^1$ corner collapse) and Theorem~\ref{thm:sparsemax} (polarity-aware dual Sparsemax envelopes over unbounded positive-cone losses), these results provide a machine-checked design map explaining when $[0,1]$-valued t-norms fail and how unbounded log-space coordinates with dual Sparsemax envelopes restore compositional soundness without dead zones.
+
+\paragraph{Scope, Coordinate Semantics, and Formalization Boundaries.}
+Three precision boundaries are essential:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item \emph{Coordinate-chart dependence of $\rho(I_T)$:} Every continuous nilpotent Archimedean t-norm has the conjugate form $T_\eta(x,y) = \eta^{-1}(\TL(\eta(x),\eta(y)))$ for an order automorphism $\eta$ of $[0,1]$~\cite{ling1965representation,klement2000triangular}; hence all such t-norms validate the same propositional logic. However, $\rho(I_T)$ measures Euclidean partial derivatives in the $[0,1]$ coordinate chart: $\eta(x) = x$ gives $\rho = 1, \mu_2 = 1/2$; $\eta(x) = (x+x^2)/2$ gives $\rho = 3, \mu_2 = \frac{5}{4}\arctan\frac{4}{3}-\frac{1}{2} \approx 0.6591$; and $\eta(x) = x^2$ gives $\rho = \infty, \mu_2 = \pi/4 \approx 0.7854$. Uniqueness at $\kappa = 1$ therefore identifies $\TL$ as the unique t-norm \emph{presentation} on $[0,1]$ with balanced residuum gradients.
+  \item \emph{Disjoint regimes in Theorem~\ref{thm:corner}:} Any implication $I \le 1$ satisfying the Identity Principle $I(x,x)=1$ (including every residuum $I_T$) attains its global maximum along the diagonal $y=x$; hence if $I$ is $C^1$ on $[0,\varepsilon)^2$, then $\nabla I(x,x) = (0,0)$ along the diagonal and in particular $\partial_x I(0,0) = 0$ (as occurs for $I(x,y) = 1 - \max(0,x-y)^2$ and for the residuum of the AC nilpotent generator $g(x)=\sqrt{1-x}$). Part~(1) of Theorem~\ref{thm:corner} therefore governs smooth implications with nonvanishing corner slope $\partial_x I(0,0) < 0$ (such as Reichenbach $1-x+xy$), whereas Part~(2b)'s maximum violated-segment concentration holds under the Identity Principle $I(x,x)=1$.
+  \item \emph{Positive cone vs.\ $\ell$-group and Lean~4 coverage:} The log-space structure $([0,\infty), +, \max(0, v-u))$ is the \emph{unbounded positive cone (cancellative hoop)} of Product logic under $u = -\log x$ (not an $\ell$-group, as additive inverses are absent), and represents a coordinate reparameterization rather than an algebraic contradiction to Theorem~\ref{thm:uncertainty}. The classical classification of continuous t-norms into the regimes of Theorem~\ref{thm:uncertainty} (Ling; Mostert--Shields) is used as background and not formalized; Lean states Parts~(2)--(4) directly for \lean{genT} and \lean{genTStrict}, defining the dead zone directly via the generator as $\{1 \le g(x) + g(y)\}$. All $60$ theorems in \lean{scripts/AxCheck.lean} are verified in Lean~4.36.0 (zero \lean{sorry}, strictly \lean{propext}, \lean{Classical.choice}, \lean{Quot.sound}); explicitly \emph{unformalized} are Remark~\ref{rem:cantor} (Cantor counterexample), the ``only if'' absolute-continuity converses of Theorem~\ref{thm:corner}(2), and the gradient-focus comparison in Remark~\ref{rem:focus}.
+\end{enumerate}
+
+% ============================================================================
+\section{Setup and Bridge Lemmas}
+\label{sec:setup}
+
+A \emph{continuous t-norm} $T\colon [0,1]^2 \to [0,1]$ is a commutative, associative, coordinatewise nondecreasing continuous operation with identity $1$~\cite{mostert1957structure,klement2000triangular}. Its \emph{residuum} is
+\[
+  I_T(x, y) \;:=\; \sup\{z \in [0,1] \mid T(x, z) \le y\}.
+\]
+Define the \emph{conjunction dead zone} $Z_T := \{(x,y) \in (0,1)^2 \mid T(x,y) = 0\}$ with two-dimensional Lebesgue measure $\mu_2(Z_T)$, and the \emph{violated open triangle} $\Delta^- := \{(x,y) \in (0,1)^2 \mid 0 < y < x < 1\}$. Using the extended-real ratio convention $c/0 := +\infty$ for $c > 0$ and $0/0 := +\infty$ (treating simultaneous gradient vanishing on a violated implication as unbounded imbalance), define the \emph{violated-implication gradient imbalance number}
+\begin{equation}
+\label{eq:rho-def}
+  \rho(I_T) \;:=\; \operatorname*{ess\,sup}_{(x,y) \in \Delta^-}
+    \max\!\left(\frac{|\partial_x I_T(x,y)|}{|\partial_y I_T(x,y)|},\;
+                \frac{|\partial_y I_T(x,y)|}{|\partial_x I_T(x,y)|}\right) \;\in\; [1, \infty].
+\end{equation}
+In Lean~4 (\texttt{D01.TNormDefs}), $\partial_x I_T$ and $\partial_y I_T$ are defined via \texttt{deriv} of the coordinate sections; a non-differentiable section yields \texttt{deriv} $= 0$, which \texttt{gradRatio} maps to $\infty$.
+
+By Ling's representation theorem~\cite{ling1965representation}, every continuous Archimedean t-norm admits a continuous, strictly decreasing \emph{additive generator} $g$ with $g(1)=0$: in the \emph{nilpotent} case $g\colon [0,1] \to [0,1]$ with $g(0)=1$ and $T(x,y) = g^{(-1)}(g(x)+g(y))$, where $g^{(-1)}(u) = g^{-1}(\min(u,1))$; in the \emph{strict} case $g\colon (0,1] \to [0,\infty)$ with $\lim_{x\to 0^+} g(x) = +\infty$ and $T(x,y) = g^{-1}(g(x)+g(y))$.
+
+\begin{lemma}[Residuum Representation and Slope-Ratio Bridge]
+\label{lem:bridge}
+Let $g\colon [0,1] \to [0,1]$ be a continuous, strictly decreasing, absolutely continuous (AC) nilpotent generator with $g(0)=1$, $g(1)=0$, and generated t-norm $T = \mathrm{genT}(g)$.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item (\texttt{D01.residuum\_genT\_eq}) For every $(x,y) \in \Delta^-$, $I_T(x,y) = g^{-1}(g(y) - g(x))$.
+  \item (\texttt{D01.rho\_le\_of\_slope\_bounds}) If $0 < L \le |g'(t)| \le \kappa L$ a.e.\ on $(0,1)$ with $\kappa \ge 1$, then $\rho(I_T) \le \kappa$.
+  \item (\texttt{D01.slope\_bounds\_of\_rho\_lt\_top}) Conversely, if $\rho(I_T) < \infty$, then there exists $L > 0$ such that $L \le |g'(t)| \le \rho(I_T)\,L$ for a.e.\ $t \in (0,1)$ (so $g$ is bi-Lipschitz).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof outline]
+For~(i), strict monotonicity of $g$ implies $T(x,z) \le y \iff g(x) + g(z) \ge g(y) \iff z \le g^{-1}(g(y)-g(x))$ on $\Delta^-$. Under bi-Lipschitz bounds~(ii), $h := g^{-1}$ is Lipschitz with $h' < 0$ a.e., Lusin~(N) preserves null sets in both directions, and the chain rule gives $\partial_x I_T(x,y) = -h'(g(y)-g(x))g'(x)$ and $\partial_y I_T(x,y) = h'(g(y)-g(x))g'(y)$ a.e.\ on $\Delta^-$, cancelling $h'$ so the gradient ratio equals $\max(|g'(x)|/|g'(y)|, |g'(y)|/|g'(x)|) \le \kappa$. For~(iii), finiteness of $\rho(I_T)$ forces $g'(t) < 0$ a.e.\ and bounds the essential ratio $M/L \le \rho(I_T)$ via symmetry of $(x,y) \leftrightarrow (y,x)$ across the null diagonal $x=y$ in $\Delta^-$. Complete mechanized proofs reside in \texttt{D01/RhoBridge.lean}.
+\end{proof}
+
+% ============================================================================
+\section{The Residuation--Gradient Uncertainty Principle}
+\label{sec:thm1}
+
+For every $\kappa \ge 1$, define the two-piece piecewise-linear extremal generator $g^*_\kappa\colon [0,1] \to [0,1]$ with breakpoint $x^* := (\kappa+1)^{-1}$ by
+\begin{equation}
+\label{eq:gstar}
+  g^*_\kappa(x) \;:=\;
+  \begin{cases}
+    1 - \dfrac{\kappa+1}{2}\,x, & 0 \le x \le \dfrac{1}{\kappa+1}, \\[8pt]
+    \dfrac{\kappa+1}{2\kappa}\,(1 - x), & \dfrac{1}{\kappa+1} \le x \le 1.
+  \end{cases}
+\end{equation}
+Note that $g^*_\kappa(0)=1$, $g^*_\kappa(1)=0$, $g^*_\kappa(x^*) = 1/2$, its left/right slope ratio is exactly $\kappa$, and $g^*_1(x) = 1 - x$ generates $\TL(x,y) = \max(0, x+y-1)$.
+
+\begin{theorem}[Residuation--Gradient Uncertainty Principle]
+\label{thm:uncertainty}
+Let $T\colon [0,1]^2 \to [0,1]$ be a continuous t-norm (non-Archimedean, or Archimedean with (locally) AC additive generator). With $0/0 := +\infty$ and $1/\infty := 0$, the universal quotient bound $\mu_2(Z_T) \ge (\rho(I_T) + 1)^{-1}$ holds across all four regimes below:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+  \item \emph{Non-Archimedean Collapse (\texttt{D01.rho\_residuum\_eq\_top\_of\_idempotent}):} If $T$ admits an interior idempotent $e \in (0,1)$, then on the open rectangle $R_e := (e,1)\times(0,e) \subset \Delta^-$ we have $I_T(x,y) \equiv y$ with $\partial_x I_T = 0$ and $\partial_y I_T = 1$, hence $\rho(I_T) = +\infty$.
+  \item \emph{Strict Archimedean Collapse (\texttt{D01.strict\_deadZone\_zero}, \texttt{D01.strict\_rho\_eq\_top}):} If $T$ is strict Archimedean with locally AC additive generator $g\colon (0,1]\to[0,\infty)$ ($g(0^+) = +\infty$), then $\mu_2(Z_T) = 0$ and $\rho(I_T) = +\infty$.
+  \item \emph{Exact Nilpotent Pareto Law (\texttt{D01.nilpotent\_pareto}, \texttt{D01.nilpotent\_pareto\_eq\_iff}):} If $T$ is nilpotent Archimedean with AC additive generator $g\colon [0,1]\to[0,1]$ ($g(0)=1, g(1)=0$), then
+  \begin{equation}
+  \label{eq:pareto}
+    \mu_2(Z_T)\cdot\big(\rho(I_T) + 1\big) \;\ge\; 1 \quad \text{in } [0,\infty].
+  \end{equation}
+  Equality holds if and only if $\kappa := \rho(I_T) < \infty$ and $g(x) = g^*_\kappa(x)$ for all $x \in [0,1]$. In particular, $\TL$ is the unique continuous t-norm presentation with AC generator achieving $\rho(I_T) = 1$, incurring minimum dead-zone measure $\mu_2(Z_{\TL}) = 1/2$.
+  \item \emph{$n$-Ary Curse of Dimensionality (\texttt{D01.deadZoneN\_ge}, \texttt{D01.deadZoneN\_lukasiewicz}):} Under the bi-Lipschitz slope bounds $L \le |g'| \le \kappa L$ a.e.\ ($\kappa \ge 1, L > 0$), the $n$-ary conjunction dead zone $Z_T^{(n)} := \{x \in (0,1)^n \mid \sum_{i=1}^n g(x_i) > 1\}$ obeys
+  \begin{equation}
+  \label{eq:nary}
+    \mu_n\bigl(Z_T^{(n)}\bigr) \;\ge\;
+    \max\!\left(1 - \frac{\kappa^n}{n!},\;\;
+    \1_{n > \sqrt{\kappa}+1}\!\left[1 - \exp\!\left(-2n\left(\frac{1}{\sqrt{\kappa}+1} - \frac{1}{n}\right)^2\right)\right]\right),
+  \end{equation}
+  with exact identity $\mu_n(Z_{\TL}^{(n)}) = 1 - 1/n!$ for $\TL$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\textbf{Part~(1):} By the Mostert--Shields ordinal-sum lemma (\lean{IsContTNorm.idem\_left}), $T(x,z) = \min(x,z)$ whenever $z \le e \le x$. On $R_e = (e,1)\times(0,e)$, $T(x,z) \le y \iff z \le y$, so $I_T(x,y) = y$, $\partial_x I_T = 0$, $\partial_y I_T = 1$, and $\rho(I_T) = \infty$.
+
+\textbf{Part~(2):} Positivity of $T$ on $(0,1)^2$ gives $\mu_2(Z_T) = 0$. If $\rho(I_T) < \infty$, the residuum slope-bound argument (\lean{ResSpec.essSup\_facts}) bounds $|g'| \le M < \infty$ a.e.\ on $(0,1)$, whence $g(a) = -\int_a^1 g'(s)\,ds \le M(1-a) \le M$ for all $a \in (0,1)$, contradicting $\lim_{a\to 0^+} g(a) = +\infty$.
+
+\textbf{Part~(3):} If $\rho(I_T) = \infty$, continuity gives $\mu_2(Z_T) > 0$ (as $(0, g^{-1}(1/2))^2 \subset Z_T$), so $\mu_2(Z_T)\cdot\infty = \infty \ge 1$. Otherwise $\kappa := \rho(I_T) \in [1, \infty)$ and Lemma~\ref{lem:bridge}(iii) gives $L \le |g'| \le \kappa L$ a.e.\ with $L > 0$. Setting $m := (\kappa L)^{-1} \in [1/\kappa, 1]$, the pushforward law $\nu := g_\# \lambda_{(0,1)}$ of $U = g(X)$ ($X \sim \mathrm{Unif}(0,1)$) is a \emph{pinched} probability measure on $[0,1]$ satisfying $m\,\lambda(A) \le \nu(A) \le \kappa m\,\lambda(A)$ for every measurable $A \subseteq [0,1]$ (avoiding pointwise inverse-change-of-variables assumptions in Lean~4; \texttt{D01/Reduction.lean}).
+
+For $\kappa = 1$, $m = 1$ forces $\nu = \lambda_{[0,1]}$, so $g(x) = 1-x = g^*_1(x)$ and $\mu_2(Z_T) = 1/2$. For $\kappa > 1$, let $t_0 := (1-m)/((\kappa-1)m) \in [0,1]$ and define the two-level step density $p_{t_0}(u) := \kappa m\,\1_{[0,t_0]}(u) + m\,\1_{(t_0,1]}(u)$ (with $\int_0^1 p_{t_0} = 1$ and $m = (1+(\kappa-1)t_0)^{-1}$). Its CDF $F_{t_0}(t) = \int_0^t p_{t_0}$ dominates $F_\nu(t) := \nu([0,t])$ pointwise: for $t \le t_0$, $F_\nu(t) \le \kappa m t = F_{t_0}(t)$; for $t \ge t_0$, $1 - F_\nu(t) = \nu((t,1]) \ge m(1-t) = 1 - F_{t_0}(t)$. Applying Tonelli's theorem twice to the live-region mass $1 - \mu_2(Z_T) = (\nu \otimes \nu)(\{u+v \le 1\})$ yields
+\begin{align*}
+  (\nu \otimes \nu)(\{u+v \le 1\})
+  &= \int_0^1 F_\nu(1-v)\,d\nu(v)
+   \le \int_0^1 F_{t_0}(1-v)\,d\nu(v) \\
+  &= \int_0^1 F_\nu(1-u)\,p_{t_0}(u)\,du
+   \le \int_0^1 F_{t_0}(1-u)\,p_{t_0}(u)\,du.
+\end{align*}
+Direct piecewise integration (\texttt{D01.dead\_step\_ge}) expresses the excess dead-zone mass of $p_{t_0}$ over $(\kappa+1)^{-1}$ as a perfect square: for $t_0 \in [0, 1/2]$,
+\[
+  Q(p_{t_0}) - \frac{1}{\kappa+1} \;=\; \frac{(\kappa-1)(1 - 2t_0)^2}{2(\kappa+1)(1 + (\kappa-1)t_0)^2} \;\ge\; 0,
+\]
+and for $t_0 \in [1/2, 1]$ with $\beta := 1 - t_0$,
+\[
+  Q(p_{t_0}) - \frac{1}{\kappa+1} \;=\; \frac{\kappa^2(\kappa-1)(1 - 2\beta)^2}{2(\kappa+1)(\kappa - (\kappa-1)\beta)^2} \;\ge\; 0.
+\]
+Thus $\mu_2(Z_T) \ge Q(p_{t_0}) \ge (\kappa+1)^{-1}$. Equality forces $t_0 = 1/2$ (hence $m = 2/(\kappa+1)$) and $\int_0^1 (F_{1/2}(1-u) - F_\nu(1-u)) p_{1/2}(u)\,du = 0$; since $p_{1/2} \ge m > 0$ and $F_{1/2} - F_\nu \ge 0$ is continuous, $F_\nu \equiv F_{1/2}$, uniquely forcing $g = g^*_\kappa$.
+
+\textbf{Part~(4):} Because $F_\nu \le F_{t_0}$, i.i.d.\ draws $U_i \sim \nu$ stochastically dominate $V_i \sim p_{t_0}$. Since $\E[V_i] = \frac{1 + (\kappa-1)t_0^2}{2(1 + (\kappa-1)t_0)}$ attains its global minimum over $t_0 \in [0,1]$ at $t_0^* = (\sqrt{\kappa}+1)^{-1}$ with exact value $(\sqrt{\kappa}+1)^{-1}$ (\texttt{D01.stepMean\_ge}), Hoeffding's inequality on $V_i \in [0,1]$ yields the second branch whenever $n > \sqrt{\kappa}+1$. Meanwhile $\nu \le \kappa m\,\lambda \le \kappa\,\lambda$ gives $\Prb(\sum_{i=1}^n U_i \le 1) \le \kappa^n \mathrm{Vol}_n(\Delta_n) = \kappa^n/n!$, establishing the first branch.
+\end{proof}
+
+\begin{remark}[Necessity of Absolute Continuity and the $0/0$ Convention]
+\label{rem:cantor}
+(Unformalized analytic boundary.) If $c$ is a singular continuous Cantor CDF supported on $K \subset [0,\varepsilon]$ ($c(0)=0, c(\varepsilon)=1, c'=0$ a.e.) and $g(x) := 1 - \delta x - (1-\delta)c(x)$ ($\delta \in (0, 1/2)$), then $\mu_2(Z_T) \le 2\varepsilon \to 0$, while off $\{g(y)-g(x) \in g(K)\}$ the partials satisfy $|\partial_x I_T| = |\partial_y I_T| = 1$ and on $\{g(y)-g(x) \in g(K)\}$ (positive area) $\nabla I_T = (0,0)$ a.e. Thus either absolute continuity or the convention $0/0 := +\infty$ is genuinely load-bearing. Note also that ordinal sums with a \L{}ukasiewicz bottom summand $T_{\text{\L},[0,b]} \oplus \min$ satisfy $\mu_2(Z_T) = b^2/2 < 1/2$ at $\rho = \infty$, confirming that the quotient bound $\mu_2 \ge (\rho+1)^{-1}$ (and not a universal floor $\mu_2 \ge 1/2$) is the exact statement across continuous t-norms with (locally) AC Archimedean generators.
+\end{remark}
+
+% ============================================================================
+\section{Boundary-Forced Corner Collapse and Slice Budgets}
+\label{sec:thm2}
+
+To complement Theorem~\ref{thm:uncertainty} for smooth non-residuated implications (e.g., Reichenbach $I_R(x,y) = 1 - x + xy$, analyzed empirically in~\cite{vankrieken2022analyzing}), we formalize two boundary-forced obstructions on $[0,1]^2$.
+
+\begin{theorem}[Boundary-Forced Corner Collapse and Slice Budget]
+\label{thm:corner}
+\leavevmode
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+  \item \emph{$C^1$ Corner Inevitability (\lean{corner\_pdy\_zero}, \lean{corner\_ratio\_tendsto\_zero}):} Let $I\colon \R^2 \to \R$ be $C^1$ on $[0,\varepsilon)^2$ ($\varepsilon > 0$) with $I(0,y) = 1$ for all $y \in [0,\varepsilon)$ and $\partial_x I(0,0) < 0$. Then $\partial_y I(0,0) = 0$ and
+  \[
+    \lim_{\substack{(x,y)\to(0,0)\\ (x,y)\in (0,\varepsilon)^2}} \frac{|\partial_y I(x,y)|}{|\partial_x I(x,y)|} \;=\; 0.
+  \]
+  \item \emph{Slice Budget and Concentration (\lean{slice\_budget}, \lean{essInf\_ratio\_eq\_zero}, \lean{violated\_segment}):} Suppose $I\colon [0,1]^2 \to [0,1]$ is nondecreasing in $y$ and nonincreasing in $x$ along $y = 0$, with $I(0,y)=1$, $I(x,1)=1$, $I(1,0)=0$, and $f(x) := 1 - I(x,0)$ is AC on $[0,1]$ with $f(x) > 0$ for all $x > 0$. Then:
+  \begin{enumerate}[label=(\alph*),leftmargin=1.5em]
+    \item For every $x \in [0,1]$, $\int_0^1 \partial_y I(x,y)\,dy \le f(x)$ (with equality when $y \mapsto I(x,y)$ is AC), and for every $\delta \in (0, 1]$, $\operatorname*{ess\,inf}_{x \in (0,\delta)} f(x)/f'(x) = 0$ (with $c/0 := +\infty$).
+    \item For every $x \in (0,1]$, the average consequent derivative on the violated segment $[0,x]$ satisfies
+    \[
+      \frac{1}{x}\int_0^x \partial_y I(x,y)\,dy \;\le\; \frac{I(x,x) - I(x,0)}{x} \;\le\; \frac{f(x)}{x},
+    \]
+    attaining $f(x)/x$ when $y \mapsto I(x,y)$ is AC and the Identity Principle $I(x,x) = 1$ holds (leaving zero gradient on the satisfied segment $[x,1]$).
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), differentiating $y \mapsto I(0,y) \equiv 1$ gives $\partial_y I(0,0) = 0$; continuity of $\nabla I$ on $[0,\varepsilon)^2$ with $\partial_x I(0,0) < 0$ yields $|\partial_y I|/|\partial_x I| \to 0$. For~(2a), Lebesgue's theorem for monotone functions gives $\int_0^1 \partial_y I(x,y)\,dy \le I(x,1)-I(x,0) = f(x)$. If $f(x)/f'(x) \ge c > 0$ a.e.\ on $(0,\delta)$, then $f'(x) \le c^{-1} f(x)$ a.e., so $\frac{d}{dx}(e^{-x/c} f(x)) \le 0$ a.e.; AC and $f(0)=0$ force $e^{-x/c} f(x) \le 0$ on $[0,\delta]$, contradicting $f(x) > 0$. Part~(2b) follows immediately from $\int_0^x \partial_y I(x,y)\,dy \le I(x,x)-I(x,0) \le 1 - I(x,0) = f(x)$.
+\end{proof}
+
+For example, Reichenbach implication $I_R(x,y) = 1 - x + xy$ wastes a $1 - x \to 100\%$ fraction of its slice gradient budget on the already-satisfied segment $[x,1]$ as $x \to 0^+$, whereas concentrating the entire budget into $[0,x]$ requires the Identity Principle $I(x,x) = 1$ (leaving zero gradient on $[x,1]$). Under $I(x,x) = 1$ and $I \le 1$, retaining $C^1$ smoothness across the diagonal forces $\nabla I = (0,0)$ along $y=x$ (yielding vanishing gradients on small violations, outside Part~(1)), while maintaining nonvanishing violated-side slope at the diagonal forces a non-$C^1$ diagonal crease as in \L{}ukasiewicz residuation.
+
+% ============================================================================
+\section{Positive-Cone Loss Semantics and Dual Sparsemax Envelopes}
+\label{sec:thm3}
+
+Moving from compact $[0,1]$ to the unbounded positive-cone loss semantics $u = -\log x \in [0,\infty)$ maps Product conjunction to $u + v$ and Goguen residuation to $\max(0, v - u)$~\cite{badreddine2023logltn,giannini2023tnorms}. Building on standard $\ell_2$-regularized smoothed maxima~\cite{nesterov2005smooth,martins2016sparsemax,mensch2018differentiable} and sound one-sided smooth robustness~\cite{gilpin2021smooth,damera2026sparsemaxdstl,damera2026specaware}, we formalize polarity-aware dual Sparsemax envelopes for \emph{nested residuated implications with antitone antecedents} by a routine structural induction (\texttt{D01/Theorem3.lean}).
+
+Let $\Phi$ be built from atomic literals $\{P_i, \neg P_i\}$ (evaluated from logits $z_i \in \R$ via $\mathcal{L}(P_i) = \mathrm{softplus}(-z_i)$, $\mathcal{L}(\neg P_i) = \mathrm{softplus}(z_i)$) closed under monoidal conjunction $\odot$ ($\mathcal{L}(\varphi\odot\psi) = \mathcal{L}(\varphi)+\mathcal{L}(\psi)$), residuated implication $\to$ ($\mathcal{L}(\varphi\to\psi) = \max(0, \mathcal{L}(\psi)-\mathcal{L}(\varphi))$), and $(m+1)$-ary lattice connectives $\wedge_{m+1}$ ($\max$) and $\vee_{m+1}$ ($\min$). For $\gamma \ge 0$ and $w \in \R^{m+1}$, let
+\[
+  M_\gamma(w) \;:=\; \sup_{p \in \Delta_{m+1}} \left(p^\top w - \frac{\gamma}{2}\|p\|_2^2\right)
+\]
+be the Sparsemax-regularized support function~\cite{martins2016sparsemax}. Define positive-polarity (upper) and negative-polarity (lower) envelopes:
+\begin{align*}
+  \widetilde{\max}_\gamma^+(w) &:= M_\gamma(w) + \frac{\gamma}{2}, &
+  \widetilde{\min}_\gamma^+(w) &:= -M_\gamma(-w) - \frac{\gamma}{2(m+1)}, \\
+  \widetilde{\max}_\gamma^-(w) &:= M_\gamma(w) + \frac{\gamma}{2(m+1)}, &
+  \widetilde{\min}_\gamma^-(w) &:= -M_\gamma(-w) - \frac{\gamma}{2},
+\end{align*}
+with polarity-reversing implication recursion $\tilde{\mathcal{L}}_\gamma^+(\varphi\to\psi) := \max(0, \tilde{\mathcal{L}}_\gamma^+(\psi) - \tilde{\mathcal{L}}_\gamma^-(\varphi))$ and $\tilde{\mathcal{L}}_\gamma^-(\varphi\to\psi) := \max(0, \tilde{\mathcal{L}}_\gamma^-(\psi) - \tilde{\mathcal{L}}_\gamma^+(\varphi))$.
+
+\begin{theorem}[Polarity-Aware Compositional Soundness and Loss-Space Balance]
+\label{thm:sparsemax}
+For every $\gamma \ge 0$, every logit assignment $z\colon \mathbb{N}\to\R$, and every formula $\Phi$ in the negation-free literal grammar:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+  \item \emph{Compositional Soundness (\lean{smoothMax\_bounds}, \lean{soundness}, \lean{certify}, \lean{node\_band\_le}):}
+  \begin{equation}
+  \label{eq:soundness}
+    \mathcal{L}(\Phi) \;\le\; \tilde{\mathcal{L}}_\gamma^+(\Phi) \;\le\; \mathcal{L}(\Phi) + B_\gamma(\Phi)
+    \qquad\text{and}\qquad
+    \mathcal{L}(\Phi) - B_\gamma(\Phi) \;\le\; \tilde{\mathcal{L}}_\gamma^-(\Phi) \;\le\; \mathcal{L}(\Phi),
+  \end{equation}
+  where $B_\gamma(\text{lit}) = 0$, $B_\gamma(\varphi\odot\psi) = B_\gamma(\varphi\to\psi) = B_\gamma(\varphi) + B_\gamma(\psi)$, and for each $(m+1)$-ary node $B_\gamma(\mathrm{op}_{m+1}(\varphi_1,\dots,\varphi_{m+1})) = \frac{\gamma}{2}(1 - \frac{1}{m+1}) + \max_i B_\gamma(\varphi_i)$. Hence $\tilde{\mathcal{L}}_\gamma^+(\Phi) \le \varepsilon \implies \mathcal{L}(\Phi) \le \varepsilon$, with per-node band at most $\gamma/2$ independently of $m$.
+  \item \emph{Zero Dead Zone and $1:1$ Loss Balance (\lean{conj\_partial\_eq\_one}, \lean{residuation\_loss}, \lean{imp\_partials}):} Every coordinate partial of $\sum_{i=1}^n u_i$ equals $1$ everywhere on $[0,\infty)^n$, $v \le u + w \iff \max(0, v - u) \le w$ for all $w \ge 0$, and on the violated region $u < v$ the implication loss $\max(0, v-u)$ has exact partials $\partial_u = -1$ and $\partial_v = +1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For every $p \in \Delta_{m+1}$, Cauchy--Schwarz gives $\frac{1}{m+1} \le \|p\|_2^2 \le 1$, whence $\max_i w_i - \frac{\gamma}{2} \le M_\gamma(w) \le \max_i w_i - \frac{\gamma}{2(m+1)}$ (\texttt{D01.smoothMax\_bounds}). Structural induction on $\Phi$ using monotonicity of $+$, $\max$, $\min$, and antitone-monotone polarity reversal in $(u,v) \mapsto \max(0, v-u)$ yields~\eqref{eq:soundness}. Part~(2) is immediate from the definition of $+$, $\max(0, v-u)$, and linear differentiation on $\{u < v\}$.
+\end{proof}
+
+\begin{remark}[Engineering Trade-Offs and Unformalized Gradient Focus]
+\label{rem:focus}
+(Unformalized operational trade-offs.) First, exact $1:1$ gradient balance in Theorem~\ref{thm:sparsemax}(2) holds in \emph{loss coordinates} $u$; in neural logit coordinates $z$ with $p = \sigma(z)$ and $u = \mathrm{softplus}(-z)$, $|\partial_{z_1}\mathcal{L}|/|\partial_{z_2}\mathcal{L}| = (1-p_1)/(1-p_2)$ resolves the $(0,0)$ Raven corner but vanishes at the opposite high-confidence false-positive corner $p_1 \to 1^-$ (Modus Tollens asymmetry). Second, compound loss negation $N(u) = -\ln(1-e^{-u})$ has unbounded slope near $u=0$, so negation must remain pushed to atomic literals. Third, because $\widetilde{\max}_\gamma^+(0) = \frac{\gamma}{2}(1 - \frac{1}{m+1}) > 0$, exact zero upper-envelope loss requires annealing $\gamma \to 0^+$ (certifying via $\tilde{\mathcal{L}}_\gamma^+ \le \varepsilon$). Finally, as shown for temporal logic in~\cite{damera2026sparsemaxdstl}, Sparsemax concentrates gradient mass on the $k$ active extremal violations independently of domain size $m$ whenever the margin gap below the top-$k$ mean exceeds $\gamma/k$ (in particular, any clause lagging the maximum by at least $\gamma$ receives zero weight), whereas matched-error log-sum-exp smoothers dilute gradients as $m \to \infty$.
+\end{remark}
+
+% ============================================================================
+\section{Lean 4.36.0 Formalization Architecture}
+\label{sec:lean}
+
+All core theorems are mechanized in Lean~4.36.0 against Mathlib revision \texttt{fc4f59e5} ($3{,}705$ total lines across $10$ library files plus \texttt{scripts/AxCheck.lean}), verified by \texttt{lake build} ($18{,}270$ jobs, $0$ errors, $0$ \texttt{sorry}) and audited by \texttt{lake env lean scripts/AxCheck.lean} ($60/60$ declarations depending exclusively on \texttt{[propext, Classical.choice, Quot.sound]}; machine-readable receipt in \texttt{verify/verification\_receipt.json}).
+
+\begin{table}[!ht]
+\centering
+\caption{Module-by-module traceability of the Lean~4.36.0 formalization ($3{,}705$ LOC, $60/60$ audited theorems, $0$ \texttt{sorry}).}
+\label{tab:lean}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lr>{\raggedright\arraybackslash}p{10.8cm}@{}}
+\toprule
+Module & LOC & Key Formalized Declarations (\texttt{D01.*}) \\
+\midrule
+\texttt{D01/TNormDefs.lean} & 70 & \texttt{IsContTNorm}, \texttt{residuum}, \texttt{violTri}, \texttt{gradRatio}, \texttt{rho}, \texttt{genT}, \texttt{genTStrict} \\
+\texttt{D01/StepBound.lean} & 289 & \texttt{dead\_step\_ge}, \texttt{dead\_step\_eq\_iff}, \texttt{gstar\_slope\_ratio}, \texttt{stepMean\_ge} \\
+\texttt{D01/Reduction.lean} & 625 & \texttt{Pinched.Iic\_le\_step}, \texttt{Pinched.prod\_tri\_le}, \texttt{Pinched.eq\_stepMeasure\_half} \\
+\texttt{D01/Theorem1.lean} & 646 & \texttt{deadZone\_ge\_of\_absolutelyContinuous}, \texttt{deadZone\_eq\_iff\_of\_absolutelyContinuous} \\
+\texttt{D01/NonArch.lean} & 140 & \texttt{residuum\_eq\_on\_rect}, \texttt{residuum\_hasDerivAt\_on\_rect}, \texttt{rho\_residuum\_eq\_top\_of\_idempotent} \\
+\texttt{D01/RhoBridge.lean} & 863 & \texttt{residuum\_genT\_eq}, \texttt{nilpotent\_pareto}, \texttt{nilpotent\_pareto\_eq\_iff}, \texttt{strict\_rho\_eq\_top} \\
+\texttt{D01/NAry.lean} & 437 & \texttt{deadZoneN\_lukasiewicz}, \texttt{deadZoneN\_ge\_factorial}, \texttt{deadZoneN\_ge\_hoeffding}, \texttt{deadZoneN\_ge} \\
+\texttt{D01/Theorem2.lean} & 227 & \texttt{corner\_pdy\_zero}, \texttt{corner\_ratio\_tendsto\_zero}, \texttt{slice\_budget}, \texttt{essInf\_ratio\_eq\_zero}, \texttt{violated\_segment} \\
+\texttt{D01/Theorem3.lean} & 329 & \texttt{smoothMax\_bounds}, \texttt{soundness}, \texttt{certify}, \texttt{conj\_partial\_eq\_one}, \texttt{residuation\_loss}, \texttt{imp\_partials} \\
+\texttt{D01.lean} + \texttt{AxCheck} & 79 & Root import + \texttt{\#print axioms} verification over all $60$ headline theorems \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Proof-Engineering Design Choice.}
+Mathlib's change-of-variables lemmas require pointwise differentiability of the inverse map, which the inverse of an arbitrary AC generator need not possess everywhere. Rather than adding superfluous $C^1$ hypotheses, \lean{D01/Reduction.lean} formulates the entire core inequality directly for \emph{pinched measures} $\nu$ on $[0,1]$ ($m\,\lambda \le \nu \le \kappa m\,\lambda$) using only Lipschitz bounds on $g$, making both the density-level and AC-generator versions direct corollaries of \lean{Pinched.prod\_tri\_le} and \lean{Pinched.eq\_stepMeasure\_half}.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have established and formally verified in Lean~4 the sharp residuation--gradient trade-off $\mu_2(Z_T) \ge (\rho(I_T) + 1)^{-1}$ across continuous t-norms (non-Archimedean, or Archimedean with (locally) AC additive generator), characterized its unique two-piece piecewise-linear extremal generator $g^*_\kappa$ and superexponential decay of the $n$-ary live region, formalized boundary-forced $C^1$ corner collapse and slice budgets for smooth implications on $[0,1]^2$, and proved exact compositional soundness for polarity-aware dual Sparsemax envelopes over unbounded positive-cone loss semantics.
+
+\paragraph{Code Availability.}
+All Lean~4.36.0 sources, the axiom audit script (\lean{scripts/AxCheck.lean}), and the verification receipt are publicly archived at \url{https://github.com/jrobert1430-cyber/residuation-gradient-uncertainty-lean}.
+
+\section*{AI-Assistance and Formal Verification Disclosure}
+
+Portions of the theorem exploration, Lean~4 proof engineering, and manuscript drafting were assisted by custom locally trained reasoning models and an automated verification harness developed by the author, alongside general-purpose large language model assistants (Gemini and Claude). Every theorem claimed as formalized is independently checked by the Lean~4.36.0 kernel against Mathlib with zero \lean{sorry} placeholders and strictly standard axioms (\lean{scripts/AxCheck.lean}); none of these models or tools are required to check any proof or result in this paper.
+
+{\small
+\bibliographystyle{amsplain}
+\bibliography{references}
+}
+\end{document}

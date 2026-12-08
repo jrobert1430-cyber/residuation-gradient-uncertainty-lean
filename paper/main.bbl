@@ -1,0 +1,55 @@
+\providecommand{\bysame}{\leavevmode\hbox to3em{\hrulefill}\thinspace}
+\providecommand{\MR}{\relax\ifhmode\unskip\space\fi MR }
+% \MRhref is called by the amsart/book/proc definition of \MR.
+\providecommand{\MRhref}[2]{%
+  \href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}
+}
+\providecommand{\href}[2]{#2}
+\begin{thebibliography}{10}
+
+\bibitem{affeldt2024taming}
+Reynald Affeldt, Alessandro Bruni, Ekaterina Komendantskaya, Natalia {\'S}lusarz, and Kathrin Stark, \emph{Taming differentiable logics with {Coq} formalisation}, arXiv:2403.13700, 2024.
+
+\bibitem{badreddine2022ltn}
+Samy Badreddine, Artur d'Avila Garcez, Luciano Serafini, and Michael Spranger, \emph{Logic tensor networks}, Artificial Intelligence \textbf{303} (2022), 103649.
+
+\bibitem{badreddine2023logltn}
+Samy Badreddine, Luciano Serafini, and Michael Spranger, \emph{{logLTN}: Differentiable fuzzy logic in the logarithm space}, arXiv:2306.14546, 2023.
+
+\bibitem{damera2026sparsemaxdstl}
+Sai~Sandeep Damera, Ryan Matheu, John~S. Baras, and Calin Belta, \emph{{SparseMax-dSTL}: Sound robustness with horizon-independent gradient allocation for temporal logic trajectory optimization}, arXiv:2610.23837, 2026.
+
+\bibitem{damera2026specaware}
+\bysame, \emph{Specification-aware sparse differentiation: Planning under signal temporal logic with sparsemax robustness}, arXiv:2611.29346, 2026.
+
+\bibitem{giannini2023tnorms}
+Francesco Giannini, Michelangelo Diligenti, Marco Maggini, Marco Gori, and Giuseppe Marra, \emph{T-norms driven loss functions for machine learning}, Applied Intelligence \textbf{53} (2023), no.~15, 18775--18789.
+
+\bibitem{gilpin2021smooth}
+Yann Gilpin, Vince Kurtz, and Hai Lin, \emph{A smooth robustness measure of signal temporal logic for symbolic control}, IEEE Control Systems Letters \textbf{5} (2021), no.~1, 241--246.
+
+\bibitem{klement2000triangular}
+Erich~Peter Klement, Radko Mesiar, and Endre Pap, \emph{Triangular norms}, Trends in Logic, vol.~8, Kluwer Academic Publishers, Dordrecht, 2000.
+
+\bibitem{ling1965representation}
+Cho-Hsin Ling, \emph{Representation of associative functions}, Publicationes Mathematicae Debrecen \textbf{12} (1965), 189--212.
+
+\bibitem{martins2016sparsemax}
+Andr{\'e} F.~T. Martins and Ram{\'o}n~Fern{\'a}ndez Astudillo, \emph{From softmax to sparsemax: A sparse model of attention and multi-label classification}, arXiv:1602.02068 (ICML 2016), 2016.
+
+\bibitem{mensch2018differentiable}
+Arthur Mensch and Mathieu Blondel, \emph{Differentiable dynamic programming for structured prediction and attention}, Proceedings of the 35th International Conference on Machine Learning (ICML), Proceedings of Machine Learning Research, vol.~80, 2018, pp.~3462--3471.
+
+\bibitem{mostert1957structure}
+Paul~S. Mostert and Allen~L. Shields, \emph{On the structure of semigroups on a compact manifold with boundary}, Annals of Mathematics \textbf{65} (1957), no.~1, 117--143.
+
+\bibitem{nesterov2005smooth}
+Yu. Nesterov, \emph{Smooth minimization of non-smooth functions}, Mathematical Programming \textbf{103} (2005), no.~1, 127--152.
+
+\bibitem{slusarz2023ldl}
+Natalia {\'S}lusarz, Ekaterina Komendantskaya, Matthew~L. Daggitt, Robert Stewart, and Kathrin Stark, \emph{Logic of differentiable logics: Towards a uniform semantics of {DL}}, arXiv:2303.10650, 2023.
+
+\bibitem{vankrieken2022analyzing}
+Emile van Krieken, Erman Acar, and Frank van Harmelen, \emph{Analyzing differentiable fuzzy logic operators}, Artificial Intelligence \textbf{302} (2022), 103602.
+
+\end{thebibliography}
